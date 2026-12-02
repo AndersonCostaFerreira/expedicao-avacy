@@ -524,7 +524,7 @@ table.km td.n{min-width:70px}
 // ══════════════════════════════════════════════════════════════
 // CONFIG
 // ══════════════════════════════════════════════════════════════
-const APP_VERSION = 'v3.8';
+const APP_VERSION = 'v3.9';
 const SB_URL = 'https://wureelywtpcdxbmyblqj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1cmVlbHl3dHBjZHhibXlibHFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2NTQ0ODYsImV4cCI6MjA5NzIzMDQ4Nn0.iOeWR4D_l40TIB71BLp6ne76sg9P5JQsjjIi_VGGWMw';
 const BUCKET = 'entregas-docs';
@@ -2574,9 +2574,9 @@ function htmlReducoes() {
   const cnt = s => reducoes.filter(x => x.status === s), soma = (L, k) => L.reduce((s, x) => s + num(x[k]), 0);
   const L = redFiltrados();
   const card = s => { const S = RED_ST[s], X = cnt(s); return `<div class="kpi" style="border-left-color:${S.cor};cursor:pointer;${redFiltro.st === s ? `outline:2px solid ${S.cor}` : ''}" onclick="redFiltro.st=redFiltro.st==='${s}'?'':'${s}';render()">
-      <div class="l">${S.ico} ${S.nome}</div><div class="v" style="color:${S.cor}">${int(X.length)}</div><div class="s">${int(soma(X, 'volume'))} volume(s) nas NFs${s === 'concluido' ? ` · ${int(soma(X, 'volume_reduzido'))} reduzido(s)` : ''}</div></div>`; };
+      <div class="l">${S.ico} ${S.nome}</div><div class="v" style="color:${S.cor}">${int(X.length)}</div><div class="s">${int(soma(X, 'volume'))} vol. orig${s === 'concluido' ? ` · ${int(soma(X, 'volume_reduzido'))} vol. reduzido` : ''}</div></div>`; };
   const concMes = reducoes.filter(x => x.status === 'concluido' && String(x.concluido_em || '').slice(0, 7) === mes);
-  return `${!redVolOk ? `<div class="alert warn">⚙️ Para gravar o <b>volume reduzido final</b>, rode este SQL uma vez no Supabase e recarregue a página: <span class="mono" style="font-size:11px">${esc(RED_SQL2.split('\n')[1])}</span> <button class="btn sm" onclick="navigator.clipboard.writeText(RED_SQL2).then(()=>toast('✔ SQL copiado'))">📋 Copiar</button></div>` : ''}
+  return `${!redVolOk ? `<div class="alert warn">⚙️ Para gravar o <b>Vol. Reduzido</b>, rode este SQL uma vez no Supabase e recarregue a página: <span class="mono" style="font-size:11px">${esc(RED_SQL2.split('\n')[1])}</span> <button class="btn sm" onclick="navigator.clipboard.writeText(RED_SQL2).then(()=>toast('✔ SQL copiado'))">📋 Copiar</button></div>` : ''}
   <div class="bipe" style="--fc:#7c2d12">
     <div class="ico">📉</div>
     <div><div class="t">Nova redução</div><div class="d">Bipe a <b>chave de acesso</b> ou digite o <b>nº da NF</b> — os dados vêm da base de vendas</div></div>
@@ -2586,7 +2586,7 @@ function htmlReducoes() {
   </div>
   <div class="bmsg" id="bmsg"></div>
   <div class="kpis">${card('inicio')}${card('andamento')}${card('concluido')}
-    <div class="kpi" style="border-left-color:var(--red)"><div class="l">Concluídas em ${MESES[+mes.slice(5) - 1]}</div><div class="v">${int(concMes.length)}</div><div class="s">${int(soma(concMes, 'volume_reduzido'))} volume(s) reduzido(s)</div></div>
+    <div class="kpi" style="border-left-color:var(--red)"><div class="l">Concluídas em ${MESES[+mes.slice(5) - 1]}</div><div class="v">${int(concMes.length)}</div><div class="s">${int(soma(concMes, 'volume_reduzido'))} vol. reduzido</div></div>
   </div>
   <div class="card"><h3>📉 Reduções<span class="sp"></span></h3>
     <div class="tools">
@@ -2596,7 +2596,7 @@ function htmlReducoes() {
       ${redFiltro.busca || redFiltro.st || redFiltro.periodo ? `<button class="btn sm" onclick="redFiltro={st:'',busca:'',periodo:''};render()">✕ Limpar filtros</button>` : ''}
       <span style="flex:1"></span><button class="btn pri" onclick="exportarReducoes()">📥 Excel</button>
     </div>
-    ${L.length ? `<div class="tw"><table><thead><tr><th>Status</th><th>NF</th><th>Emissão</th><th>Pedido</th><th>Cliente</th><th>Vendedor</th><th class="n">Vol. NF</th><th class="n">Vol. reduzido final</th><th>Responsável</th><th>Aberta em</th><th>Últ. movimentação</th><th class="acoes">Ações</th></tr></thead>
+    ${L.length ? `<div class="tw"><table><thead><tr><th>Status</th><th>NF</th><th>Emissão</th><th>Pedido</th><th>Cliente</th><th>Vendedor</th><th class="n">Vol. Orig</th><th class="n">Vol. Reduzido</th><th>Responsável</th><th>Aberta em</th><th>Últ. movimentação</th><th class="acoes">Ações</th></tr></thead>
     <tbody>${L.map(x => { const p = RED_PROX[x.status]; return `<tr>
       <td>${redTag(x.status)}</td><td class="mono" title="${esc(x.chave || '')}">${esc(x.nota)}</td><td>${dBR(x.data_emissao)}</td><td>${esc(x.loja || x.fat || '')}</td>
       <td><span class="clip" title="${esc(x.cliente || '')}">${esc(x.cliente || '')}</span></td><td><span class="clip" style="max-width:120px">${esc(x.vendedor || '')}</span></td>
@@ -2607,7 +2607,7 @@ function htmlReducoes() {
         ${p ? `<button class="btn sm ${p === 'concluido' ? 'grn' : 'pri'}" onclick="avancarReducao('${x.id}')">${p === 'andamento' ? '▶ Andamento' : '✔ Concluir'}</button>` : ''}</td></tr>`; }).join('')}</tbody>
     <tfoot><tr><td colspan="6">${int(L.length)} redução(ões)</td><td class="n">${int(soma(L, 'volume'))}</td><td class="n">${int(soma(L, 'volume_reduzido'))}</td><td colspan="4"></td></tr></tfoot></table></div>`
       : `<div class="empty">${reducoes.length ? 'Nenhuma redução para o filtro.' : 'Nenhuma redução registrada. Bipe uma NF acima para começar.'}</div>`}
-    <div class="frnote">ℹ️ Fluxo: <b>Pendente</b> (registro da NF) → <b>Em andamento</b> → <b>Concluído</b> (informa o volume reduzido final). Use <b>↩</b> para desfazer e voltar uma etapa. Cada passagem fica no histórico com usuário, data/hora e observação. Dados da NF: base de vendas importada (qry001) e, se a NF não estiver lá, base de notas do Dashboard de Expedição.</div>
+    <div class="frnote">ℹ️ Fluxo: <b>Pendente</b> (registro da NF) → <b>Em andamento</b> → <b>Concluído</b> (informa o Vol. Reduzido). Use <b>↩</b> para desfazer e voltar uma etapa. Cada passagem fica no histórico com usuário, data/hora e observação. Dados da NF: base de vendas importada (qry001) e, se a NF não estiver lá, base de notas do Dashboard de Expedição.</div>
   </div>`;
 }
 
@@ -2625,7 +2625,7 @@ async function biparReducao() {
 function nfBoxRed(n) {
   return `<div class="nfbox">
     <div><span>Nota fiscal</span>${esc(n.nota)}</div><div><span>Emissão</span>${dBR(n.data_emissao) || '—'}</div><div><span>Pedido</span>${esc(n.loja || n.fat || '—')}</div><div><span>UF</span>${esc(n.uf || '—')}</div>
-    <div class="w2"><span>Cliente</span>${esc(n.cliente || '')}</div><div><span>Vendedor</span>${esc(n.vendedor || '')}</div><div><span>Volumes</span>${n.volume ? int(n.volume) : '—'}</div>
+    <div class="w2"><span>Cliente</span>${esc(n.cliente || '')}</div><div><span>Vendedor</span>${esc(n.vendedor || '')}</div><div><span>Vol. Orig</span>${n.volume ? int(n.volume) : '—'}</div>
     <div class="w4"><span>Transportadora</span>${esc(n.transportadora || '')}</div>
     ${n.chave ? `<div class="w4"><span>Chave de acesso</span><span class="mono" style="font-size:12px">${esc(n.chave)}</span></div>` : ''}
     ${n.origem ? `<div class="w4"><span>Origem dos dados</span>${esc(n.origem)}</div>` : ''}</div>`;
@@ -2639,7 +2639,7 @@ function formReducao(nf, x, abertas = []) {
     ${x ? `<div style="margin-bottom:10px">${redTag(x.status)}${x.concluido_em ? ` <span style="font-size:12px;color:var(--muted)">concluída em ${dtHr(x.concluido_em)}</span>` : ''}</div>` : ''}
     ${nfBoxRed(nf)}
     <div class="fg">
-      ${x?.status === 'concluido' && redVolOk ? `<div class="f"><label>Volume reduzido final <span class="req">*</span></label><input id="rdVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}"></div>` : ''}
+      ${x?.status === 'concluido' && redVolOk ? `<div class="f"><label>Vol. Reduzido <span class="req">*</span></label><input id="rdVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}"></div>` : ''}
       <div class="f w2"><label>Responsável</label><input id="rdResp" value="${esc(x?.responsavel || usuario.username)}"></div>
       <div class="f w4"><label>Observação</label><textarea id="rdObs" placeholder="Detalhes da redução">${esc(x?.obs || '')}</textarea></div>
     </div>
@@ -2659,7 +2659,7 @@ async function salvarReducao() {
   const n = _redNF, agora = new Date().toISOString();
   const row = { responsavel: up(g('rdResp')) || null, obs: up(g('rdObs')) || null, atualizado_em: agora };
   const vEl = document.getElementById('rdVol');
-  if (vEl) { if (vEl.value === '') { toast('⚠ Informe o volume reduzido final.'); vEl.focus(); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
+  if (vEl) { if (vEl.value === '') { toast('⚠ Informe o Vol. Reduzido.'); vEl.focus(); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
   let r;
   if (_redEdit) r = await db.from('reducoes').update(row).eq('id', _redEdit.id);
   else r = await db.from('reducoes').insert({ ...row, nota: n.nota, serie: n.serie || null, chave: n.chave || null, fat: n.fat || null, loja: n.loja || null, cliente: n.cliente || null,
@@ -2675,12 +2675,12 @@ async function moverReducao(id, novo, titulo) {
   formModal(`${titulo} — NF ${x.nota}`, `${nfBoxRed(x)}
     <div style="margin-bottom:10px">${redTag(x.status)} → ${redTag(novo)}</div>
     <div class="f"><label>Observação ${novo === 'concluido' ? '(como foi concluída)' : '(opcional)'}</label><textarea id="rdMovObs"></textarea></div>
-    ${novo === 'concluido' ? `<div class="f" style="margin-top:10px;max-width:240px"><label>Volume reduzido final <span class="req">*</span></label><input id="rdMovVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}" placeholder="${x.volume ? 'NF tem ' + int(x.volume) + ' vol.' : ''}"></div>` : ''}`,
+    ${novo === 'concluido' ? `<div class="f" style="margin-top:10px;max-width:240px"><label>Vol. Reduzido <span class="req">*</span></label><input id="rdMovVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}" placeholder="${x.volume ? 'Vol. Orig: ' + int(x.volume) : ''}"></div>` : ''}`,
     async () => {
       const agora = new Date().toISOString(), obs = up(document.getElementById('rdMovObs').value.trim());
       const row = { status: novo, atualizado_em: agora, historico: [...(x.historico || []), { status: novo, por: usuario.username, em: agora, obs }], concluido_em: novo === 'concluido' ? agora : null };
       const vEl = document.getElementById('rdMovVol');
-      if (vEl) { if (vEl.value === '') { toast('⚠ Informe o volume reduzido final.'); vEl.focus(); return false; } if (!redVolOk) { toast('⚙️ Rode o SQL da v3.8 para gravar o volume reduzido.', 4500); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
+      if (vEl) { if (vEl.value === '') { toast('⚠ Informe o Vol. Reduzido.'); vEl.focus(); return false; } if (!redVolOk) { toast('⚙️ Rode o SQL da v3.8 para gravar o volume reduzido.', 4500); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
       const r = await db.from('reducoes').update(row).eq('id', id);
       if (r.error) { toast('❌ ' + r.error.message, 4500); return false; }
       toast(`✔ NF ${x.nota} → ${RED_ST[novo].nome}`); await carregarReducoes(); return true;
@@ -2706,7 +2706,7 @@ async function excluirReducao(id) {
 }
 function exportarReducoes() {
   const L = redFiltrados(); if (!L.length) { toast('Nenhuma redução para exportar.'); return; }
-  const d = [['STATUS', 'NF', 'SÉRIE', 'CHAVE', 'EMISSÃO', 'PEDIDO', 'CLIENTE', 'UF', 'VENDEDOR', 'TRANSPORTADORA', 'VOL. NF', 'VOL. REDUZIDO FINAL', 'RESPONSÁVEL', 'OBS', 'ABERTA EM', 'ABERTA POR', 'EM ANDAMENTO EM', 'CONCLUÍDA EM']];
+  const d = [['STATUS', 'NF', 'SÉRIE', 'CHAVE', 'EMISSÃO', 'PEDIDO', 'CLIENTE', 'UF', 'VENDEDOR', 'TRANSPORTADORA', 'VOL. ORIG', 'VOL. REDUZIDO', 'RESPONSÁVEL', 'OBS', 'ABERTA EM', 'ABERTA POR', 'EM ANDAMENTO EM', 'CONCLUÍDA EM']];
   const quando = (x, s) => { const h = (x.historico || []).filter(h => h.status === s).pop(); return h ? dtHr(h.em) : ''; };
   L.forEach(x => d.push([RED_ST[x.status]?.nome || x.status, x.nota, x.serie || '', x.chave || '', dBR(x.data_emissao), x.loja || x.fat || '', x.cliente || '', x.uf || '', x.vendedor || '', x.transportadora || '',
     x.volume != null ? num(x.volume) : '', x.volume_reduzido != null ? num(x.volume_reduzido) : '', x.responsavel || '', x.obs || '', dtHr(x.criado_em), x.criado_por || '', quando(x, 'andamento'), x.concluido_em ? dtHr(x.concluido_em) : '']));
