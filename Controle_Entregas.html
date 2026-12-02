@@ -524,7 +524,7 @@ table.km td.n{min-width:70px}
 // ══════════════════════════════════════════════════════════════
 // CONFIG
 // ══════════════════════════════════════════════════════════════
-const APP_VERSION = 'v3.10';
+const APP_VERSION = 'v3.11';
 const SB_URL = 'https://wureelywtpcdxbmyblqj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1cmVlbHl3dHBjZHhibXlibHFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2NTQ0ODYsImV4cCI6MjA5NzIzMDQ4Nn0.iOeWR4D_l40TIB71BLp6ne76sg9P5JQsjjIi_VGGWMw';
 const BUCKET = 'entregas-docs';
@@ -787,7 +787,7 @@ function mudaMes(d) { const [y, m] = mes.split('-').map(Number); const dt = new 
 function renderMeses() {
   const y = mes.slice(0, 4);
   document.getElementById('months').innerHTML = `<span class="yr">${y}</span>` + MESES.map((n, i) => {
-    const c = `${y}-${String(i + 1).padStart(2, '0')}`, q = contagemMeses[c] || 0;
+    const c = `${y}-${String(i + 1).padStart(2, '0')}`, q = (aba === 'reducoes' ? redPorMes() : contagemMeses)[c] || 0;   // v3.11: em Reduções, conta as reduções registradas no mês
     return `<button class="mchip ${c === mes ? 'on' : ''}" onclick="setMes('${c}')">${n}${q ? `<b>${q}</b>` : ''}</button>`;
   }).join('');
 }
@@ -800,7 +800,7 @@ function setTab(t) {
   document.querySelectorAll('.nav-it[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.body.classList.remove('sbOpen');
   filtros = { busca: '', so: '', resp: '' };
-  render();
+  renderMeses(); render();
   if (FRENTES[t]) setTimeout(() => document.getElementById('bipeIn')?.focus(), 50);
 }
 
@@ -2523,14 +2523,37 @@ const RED_ST = {
 const RED_PROX = { inicio: 'andamento', andamento: 'concluido' };
 const RED_ANT = { andamento: 'inicio', concluido: 'andamento' };
 let reducoes = [], redVolOk = true, redOk = true, redLoad = false, redCarregado = false, _redNF = null, _redEdit = null;
-let redFiltro = { st: '', busca: '', periodo: '' };
+let redFiltro = { st: '', busca: '', periodo: 'mes' };   // v3.11: padrão = mês selecionado
+function mesLocal(ts) { if (!ts) return ''; const d = new Date(ts); if (isNaN(d)) return String(ts).slice(0, 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+function redPorMes() { const o = {}; reducoes.forEach(x => { const m = mesLocal(x.criado_em); o[m] = (o[m] || 0) + 1; }); return o; }
+// v3.11: data de emissão em qualquer formato (AAAAMMDD, DD/MM/AAAA, AAAA-MM-DD) → AAAA-MM-DD
+function isoData(v) {
+  const t = String(v ?? '').trim(); if (!t) return null;
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  m = t.replace(/\D/g, '').match(/^(\d{4})(\d{2})(\d{2})/); if (m && +m[2] >= 1 && +m[2] <= 12) return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
 
 async function carregarReducoes() {
   if (redLoad) return; redLoad = true;
   const r = await db.from('reducoes').select('*').order('criado_em', { ascending: false }).limit(5000);
   redOk = !r.error; reducoes = r.data || []; redLoad = false; redCarregado = true;
   if (redOk) { const t = await db.from('reducoes').select('volume_reduzido').limit(1); redVolOk = !t.error; }
+  if (redOk) completarEmissao();   // v3.11
+  if (aba === 'reducoes') renderMeses();
   if (aba === 'reducoes') render();
+}
+// v3.11: reduções gravadas sem data de emissão → busca na base de vendas / Expedição e completa
+let _emisFeito = new Set();
+async function completarEmissao() {
+  const L = reducoes.filter(x => !x.data_emissao && !_emisFeito.has(x.id)).slice(0, 60); if (!L.length) return;
+  let mudou = false;
+  for (const x of L) {
+    _emisFeito.add(x.id);
+    try { const n = await buscarNFVenda(x.chave || x.nota); if (n?.data_emissao) { const r = await db.from('reducoes').update({ data_emissao: n.data_emissao }).eq('id', x.id); if (!r.error) { x.data_emissao = n.data_emissao; mudou = true; } } } catch {}
+  }
+  if (mudou && aba === 'reducoes') render();
 }
 const redTag = s => { const S = RED_ST[s] || RED_ST.inicio; return `<span class="tag" style="background:${S.bg};color:${S.cor}">${S.ico} ${S.nome}</span>`; };
 const dtHr = v => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -2553,13 +2576,13 @@ async function buscarNFVenda(raw) {
   if (!a) return null;
   const c = detectaColVM([a]);
   return { origem: 'Base de notas (Expedição)', nota: a.nota, serie: null, chave: a.chave_nfe || null, fat: a.fat || null, loja: a.loja || null, cliente: a.nome_cliente || a.cliente || null,
-    uf: a.uf || null, vendedor: a.vendedor || null, transportadora: a.transportadora || null, data_emissao: null, valor_nf: c ? num(a[c]) : 0, frete_cobrado: 0, volume: num(a.volume) };
+    uf: a.uf || null, vendedor: a.vendedor || null, transportadora: a.transportadora || null, data_emissao: isoData(a.data_emissao || a.emissao || a.dt_emissao), valor_nf: c ? num(a[c]) : 0, frete_cobrado: 0, volume: num(a.volume) };
 }
 
 function redFiltrados() {
   const q = redFiltro.busca.trim().toLowerCase(), qd = q.replace(/\D/g, '');
   return reducoes.filter(x => (!redFiltro.st || x.status === redFiltro.st)
-    && (!redFiltro.periodo || String(x.criado_em || '').slice(0, 7) === mes || String(x.concluido_em || '').slice(0, 7) === mes)
+    && (!redFiltro.periodo || mesLocal(x.criado_em) === mes)
     && (!q || (qd.length >= 3 && [x.nota, x.chave, x.loja, x.fat].some(v => String(v || '').replace(/\D/g, '').includes(qd)))
       || [x.cliente, x.vendedor, x.obs, x.responsavel, x.transportadora].join(' ').toLowerCase().includes(q)));
 }
@@ -2571,7 +2594,8 @@ function htmlReducoes() {
     return `<div class="card"><div class="alert warn">⚙️ Para usar <b>Reduções</b> é preciso rodar o SQL da v3.7 uma vez no Supabase e recarregar a página.</div>
       <div class="sql" id="redsql"></div><div style="margin-top:10px"><button class="btn pri" onclick="navigator.clipboard.writeText(RED_SQL).then(()=>toast('✔ SQL copiado'))">📋 Copiar SQL</button></div></div>`;
   }
-  const cnt = s => reducoes.filter(x => x.status === s), soma = (L, k) => L.reduce((s, x) => s + num(x[k]), 0);
+  const _st = redFiltro.st; redFiltro.st = ''; const base = redFiltrados(); redFiltro.st = _st;   // v3.11: cards seguem período e busca
+  const cnt = s => base.filter(x => x.status === s), soma = (L, k) => L.reduce((s, x) => s + num(x[k]), 0);
   const L = redFiltrados();
   const card = s => { const S = RED_ST[s], X = cnt(s); return `<div class="kpi" style="border-left-color:${S.cor};cursor:pointer;${redFiltro.st === s ? `outline:2px solid ${S.cor}` : ''}" onclick="redFiltro.st=redFiltro.st==='${s}'?'':'${s}';render()">
       <div class="l">${S.ico} ${S.nome}</div><div class="v" style="color:${S.cor}">${int(X.length)}</div><div class="s">${int(soma(X, 'volume'))} vol. orig${s === 'concluido' ? ` · ${int(soma(X, 'volume_reduzido'))} vol. reduzido` : ''}</div></div>`; };
@@ -2592,8 +2616,8 @@ function htmlReducoes() {
     <div class="tools">
       <input type="text" placeholder="🔍 NF, chave, pedido, cliente, vendedor…" value="${esc(redFiltro.busca)}" onchange="redFiltro.busca=this.value;render()">
       <select onchange="redFiltro.st=this.value;render()"><option value="">Todos os status</option>${Object.entries(RED_ST).map(([k, S]) => `<option value="${k}" ${redFiltro.st === k ? 'selected' : ''}>${S.nome}</option>`).join('')}</select>
-      <select onchange="redFiltro.periodo=this.value;render()"><option value="">Todos os períodos</option><option value="mes" ${redFiltro.periodo ? 'selected' : ''}>Abertas ou concluídas em ${mesNome(mes)}</option></select>
-      ${redFiltro.busca || redFiltro.st || redFiltro.periodo ? `<button class="btn sm" onclick="redFiltro={st:'',busca:'',periodo:''};render()">✕ Limpar filtros</button>` : ''}
+      <select onchange="redFiltro.periodo=this.value;render()"><option value="" ${redFiltro.periodo ? '' : 'selected'}>Todos os períodos</option><option value="mes" ${redFiltro.periodo ? 'selected' : ''}>Registradas em ${mesNome(mes)}</option></select>
+      ${redFiltro.busca || redFiltro.st ? `<button class="btn sm" onclick="redFiltro.st='';redFiltro.busca='';render()">✕ Limpar filtros</button>` : ''}
       <span style="flex:1"></span><button class="btn pri" onclick="exportarReducoes()">📥 Excel</button>
     </div>
     ${L.length ? `<div class="tw"><table><thead><tr><th>Status</th><th>NF</th><th>Emissão</th><th>Pedido</th><th>Cliente</th><th>Vendedor</th><th class="n">Vol. Orig</th><th class="n">Vol. Reduzido</th><th>Responsável</th><th>Aberta em</th><th>Últ. movimentação</th><th class="acoes">Ações</th></tr></thead>
