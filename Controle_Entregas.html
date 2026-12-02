@@ -524,7 +524,7 @@ table.km td.n{min-width:70px}
 // ══════════════════════════════════════════════════════════════
 // CONFIG
 // ══════════════════════════════════════════════════════════════
-const APP_VERSION = 'v3.9';
+const APP_VERSION = 'v3.10';
 const SB_URL = 'https://wureelywtpcdxbmyblqj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1cmVlbHl3dHBjZHhibXlibHFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2NTQ0ODYsImV4cCI6MjA5NzIzMDQ4Nn0.iOeWR4D_l40TIB71BLp6ne76sg9P5JQsjjIi_VGGWMw';
 const BUCKET = 'entregas-docs';
@@ -2625,7 +2625,7 @@ async function biparReducao() {
 function nfBoxRed(n) {
   return `<div class="nfbox">
     <div><span>Nota fiscal</span>${esc(n.nota)}</div><div><span>Emissão</span>${dBR(n.data_emissao) || '—'}</div><div><span>Pedido</span>${esc(n.loja || n.fat || '—')}</div><div><span>UF</span>${esc(n.uf || '—')}</div>
-    <div class="w2"><span>Cliente</span>${esc(n.cliente || '')}</div><div><span>Vendedor</span>${esc(n.vendedor || '')}</div><div><span>Vol. Orig</span>${n.volume ? int(n.volume) : '—'}</div>
+    <div class="w2"><span>Cliente</span>${esc(n.cliente || '')}</div><div><span>Vendedor</span>${esc(n.vendedor || '')}</div><div></div>
     <div class="w4"><span>Transportadora</span>${esc(n.transportadora || '')}</div>
     ${n.chave ? `<div class="w4"><span>Chave de acesso</span><span class="mono" style="font-size:12px">${esc(n.chave)}</span></div>` : ''}
     ${n.origem ? `<div class="w4"><span>Origem dos dados</span>${esc(n.origem)}</div>` : ''}</div>`;
@@ -2640,6 +2640,7 @@ function formReducao(nf, x, abertas = []) {
     ${nfBoxRed(nf)}
     <div class="fg">
       ${x?.status === 'concluido' && redVolOk ? `<div class="f"><label>Vol. Reduzido <span class="req">*</span></label><input id="rdVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}"></div>` : ''}
+      <div class="f"><label>Vol. Orig <span class="req">*</span></label><input id="rdVolO" type="number" min="0" inputmode="numeric" value="${(x ? x.volume : nf.volume) ?? ''}" placeholder="Volumes"></div>   <!-- v3.10 -->
       <div class="f w2"><label>Responsável</label><input id="rdResp" value="${esc(x?.responsavel || usuario.username)}"></div>
       <div class="f w4"><label>Observação</label><textarea id="rdObs" placeholder="Detalhes da redução">${esc(x?.obs || '')}</textarea></div>
     </div>
@@ -2658,13 +2659,16 @@ async function salvarReducao() {
   const g = id => document.getElementById(id).value.trim();
   const n = _redNF, agora = new Date().toISOString();
   const row = { responsavel: up(g('rdResp')) || null, obs: up(g('rdObs')) || null, atualizado_em: agora };
+  const vo = document.getElementById('rdVolO');   // v3.10: Vol. Orig informado no registro
+  if (vo.value === '') { toast('⚠ Informe o Vol. Orig.'); vo.focus(); return false; }
+  row.volume = parseInt(vo.value) || 0;
   const vEl = document.getElementById('rdVol');
   if (vEl) { if (vEl.value === '') { toast('⚠ Informe o Vol. Reduzido.'); vEl.focus(); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
   let r;
   if (_redEdit) r = await db.from('reducoes').update(row).eq('id', _redEdit.id);
   else r = await db.from('reducoes').insert({ ...row, nota: n.nota, serie: n.serie || null, chave: n.chave || null, fat: n.fat || null, loja: n.loja || null, cliente: n.cliente || null,
     uf: n.uf || null, vendedor: n.vendedor || null, transportadora: n.transportadora || null, data_emissao: n.data_emissao || null, valor_nf: n.valor_nf || 0,
-    frete_cobrado: n.frete_cobrado || 0, volume: n.volume || null, status: 'inicio', historico: [{ status: 'inicio', por: usuario.username, em: agora, obs: 'REGISTRADA' + (row.obs ? ' — ' + row.obs : '') }], criado_por: usuario.username });
+    frete_cobrado: n.frete_cobrado || 0, status: 'inicio', historico: [{ status: 'inicio', por: usuario.username, em: agora, obs: 'REGISTRADA' + (row.obs ? ' — ' + row.obs : '') }], criado_por: usuario.username });
   if (r.error) { toast('❌ ' + r.error.message, 4500); return false; }
   toast(_redEdit ? '✔ Redução atualizada' : `✔ Redução da NF ${n.nota} registrada — Pendente`);
   await carregarReducoes(); setTimeout(() => document.getElementById('bipeIn')?.focus(), 50);
