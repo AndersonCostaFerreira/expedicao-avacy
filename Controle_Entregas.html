@@ -347,6 +347,7 @@ table.km td.n{min-width:70px}
     <button class="nav-it" data-t="agregados" onclick="setTab('agregados')"><i><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg></i><span class="lb">Agregados</span><span class="pill" id="pl-agregados">0</span></button>
     <div class="sbSec adm-only">Administração</div>
     <button class="nav-it adm-only" data-t="fretes" onclick="setTab('fretes')"><i><svg viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></i><span class="lb">Fretes</span></button>
+    <button class="nav-it adm-only" data-t="reducoes" onclick="setTab('reducoes')"><i><svg viewBox="0 0 24 24"><path d="M3 6l6 6 4-4 8 8"/><path d="M21 10v6h-6"/></svg></i><span class="lb">Reduções</span><span class="pill" id="pl-red" style="display:none">0</span></button>
     <button class="nav-it adm-only" data-t="veiculos" onclick="setTab('veiculos')"><i><svg viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17V11l2-5h11l3 5h2v6"/><path d="M8 6v5M3 11h18"/></svg></i><span class="lb">Veículos</span></button>
     <button class="nav-it adm-only" data-t="custos" onclick="setTab('custos')"><i><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M6 6V4h12v2"/></svg></i><span class="lb">Custos</span></button>
     <button class="nav-it adm-only" data-t="rateios" onclick="setTab('rateios')"><i><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4"/><path d="M18 13l4 1.5v3c0 2.5-4 4-4 4s-4-1.5-4-4v-3z"/></svg></i><span class="lb">Pessoal &amp; Seguros</span></button>
@@ -523,7 +524,7 @@ table.km td.n{min-width:70px}
 // ══════════════════════════════════════════════════════════════
 // CONFIG
 // ══════════════════════════════════════════════════════════════
-const APP_VERSION = 'v3.6';
+const APP_VERSION = 'v3.8';
 const SB_URL = 'https://wureelywtpcdxbmyblqj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1cmVlbHl3dHBjZHhibXlibHFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2NTQ0ODYsImV4cCI6MjA5NzIzMDQ4Nn0.iOeWR4D_l40TIB71BLp6ne76sg9P5JQsjjIi_VGGWMw';
 const BUCKET = 'entregas-docs';
@@ -748,6 +749,7 @@ async function iniciar() {
   vmOk = !tvm.error;
   const tvd = await db.from('vendas_nf').select('id').limit(1); vendasOk = !tvd.error;   // v3.2
   await carregarAgregados();
+  if (isAdmin()) carregarReducoes();   // v3.7
   await carregar();
   setTab(aba);
   setInterval(carregar, 60000);
@@ -792,7 +794,7 @@ function renderMeses() {
 function setTab(t) {
   if (isFretes()) t = 'fretes';
   if (t === 'fretes' && aba !== 'fretes') fretesCfg.vis = 'vendas';   // v3.6
-  if (isOper() && ['geral', 'fretes', 'veiculos', 'custos', 'rateios'].includes(t)) t = 'avacy';
+  if (isOper() && ['geral', 'fretes', 'reducoes', 'veiculos', 'custos', 'rateios'].includes(t)) t = 'avacy';
   aba = t;
   if (isOper()) { try { localStorage.setItem('ent_frente', t); } catch {} }
   document.querySelectorAll('.nav-it[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
@@ -832,7 +834,8 @@ function render() {
   ['avacy', 'carrinho', 'agregados'].forEach(f => document.getElementById('pl-' + f).textContent =
     isOper() ? entregas.filter(x => x.frente === f && minha(x) && !finalizada(x)).length : entregas.filter(x => x.frente === f).length);
   document.getElementById('pl-geral').textContent = entregas.length;
-  document.getElementById('main').innerHTML = isFretes() ? htmlFretes() : isVend() ? htmlVendedor() : isOper() ? htmlOperador() : aba === 'geral' ? htmlGeral() : aba === 'fretes' ? htmlFretes() : aba === 'veiculos' ? htmlVeiculos() : aba === 'custos' ? htmlCustosOper() : aba === 'rateios' ? htmlRateios() : htmlFrente(aba);
+  { const pr = document.getElementById('pl-red'), n = reducoes.filter(x => x.status !== 'concluido').length; if (pr) { pr.textContent = n; pr.style.display = n ? '' : 'none'; } }   // v3.7
+  document.getElementById('main').innerHTML = isFretes() ? htmlFretes() : isVend() ? htmlVendedor() : isOper() ? htmlOperador() : aba === 'geral' ? htmlGeral() : aba === 'fretes' ? htmlFretes() : aba === 'reducoes' ? htmlReducoes() : aba === 'veiculos' ? htmlVeiculos() : aba === 'custos' ? htmlCustosOper() : aba === 'rateios' ? htmlRateios() : htmlFrente(aba);
 }
 
 // v1.2: entrega finalizada = tem foto do comprovante de entrega
@@ -1878,11 +1881,11 @@ async function verFotosEntrega(id) {
 }
 
 // ── Leitor de código de barras pela câmera (v1.1) ──
-let _scanStream = null, _scanTimer = null, _zxReader = null;
+let _scanStream = null, _scanTimer = null, _zxReader = null, _scanDestino = '';   // v3.7: 'red' = tela de Reduções
 function _chaveDe(txt) { const d = String(txt || '').replace(/\D/g, ''); return d.length === 44 ? d : (d.length >= 44 ? d.match(/\d{44}/)?.[0] : null); }
 function _scanOk(chave) {
   pararScan(); if (navigator.vibrate) navigator.vibrate(120);
-  const inp = document.getElementById('bipeIn'); if (inp) { inp.value = chave; bipar(); }
+  const inp = document.getElementById('bipeIn'); const dst = _scanDestino; _scanDestino = ''; if (inp) { inp.value = chave; dst === 'red' ? biparReducao() : bipar(); }
 }
 async function iniciarScan() {
   if (!navigator.mediaDevices?.getUserMedia) { toast('⚠ Este navegador não permite usar a câmera.'); return; }
@@ -2491,6 +2494,228 @@ async function removerUsuarioFretes(u) {
   toast('🗑 Usuário removido'); abrirUsuariosFretes();
 }
 
+// ══════════════════════════════════════════════════════════════
+// v3.7/v3.8 — REDUÇÕES: NF puxada da base de vendas (mesmo critério de Fretes) · fluxo Pendente → Em andamento → Concluído (com desfazer) · volume reduzido final
+// ══════════════════════════════════════════════════════════════
+const RED_SQL = `-- v3.7: Reduções — rode UMA vez no Supabase → SQL Editor
+create table if not exists reducoes (
+  id uuid primary key default gen_random_uuid(),
+  nota text not null, serie text, chave text, fat text, loja text,
+  cliente text, uf text, vendedor text, transportadora text, data_emissao date,
+  valor_nf numeric default 0, frete_cobrado numeric default 0, volume numeric,
+  motivo text, valor_reducao numeric default 0, obs text, volume_reduzido numeric,
+  status text not null default 'inicio',          -- inicio | andamento | concluido
+  historico jsonb default '[]'::jsonb,            -- [{status, por, em, obs}]
+  responsavel text,
+  criado_por text, criado_em timestamptz default now(), atualizado_em timestamptz default now(), concluido_em timestamptz
+);
+create index if not exists reducoes_nota_idx on reducoes (nota);
+create index if not exists reducoes_status_idx on reducoes (status);
+alter table reducoes enable row level security;
+create policy "allow_all" on reducoes for all using (true) with check (true);`;
+const RED_SQL2 = `-- v3.8: volume reduzido final — rode UMA vez no Supabase → SQL Editor
+alter table reducoes add column if not exists volume_reduzido numeric;`;
+const RED_ST = {
+  inicio:    { nome: 'Pendente',     cor: '#2463cc', bg: '#e6eefc', ico: '🕓' },   // v3.8: 1ª etapa = Pendente (chave 'inicio' mantida no banco)
+  andamento: { nome: 'Em andamento', cor: '#b45309', bg: '#fff4e0', ico: '⏳' },
+  concluido: { nome: 'Concluído',    cor: '#15803d', bg: '#e3f6ea', ico: '✔' },
+};
+const RED_PROX = { inicio: 'andamento', andamento: 'concluido' };
+const RED_ANT = { andamento: 'inicio', concluido: 'andamento' };
+let reducoes = [], redVolOk = true, redOk = true, redLoad = false, redCarregado = false, _redNF = null, _redEdit = null;
+let redFiltro = { st: '', busca: '', periodo: '' };
+
+async function carregarReducoes() {
+  if (redLoad) return; redLoad = true;
+  const r = await db.from('reducoes').select('*').order('criado_em', { ascending: false }).limit(5000);
+  redOk = !r.error; reducoes = r.data || []; redLoad = false; redCarregado = true;
+  if (redOk) { const t = await db.from('reducoes').select('volume_reduzido').limit(1); redVolOk = !t.error; }
+  if (aba === 'reducoes') render();
+}
+const redTag = s => { const S = RED_ST[s] || RED_ST.inicio; return `<span class="tag" style="background:${S.bg};color:${S.cor}">${S.ico} ${S.nome}</span>`; };
+const dtHr = v => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+// Busca a NF: base de vendas importada (vendas_nf) e, se não houver, base de notas do Dashboard de Expedição (avacy_records)
+async function buscarNFVenda(raw) {
+  const dig = String(raw || '').replace(/\D/g, '');
+  const nota = (dig.length === 44 ? dig.substr(25, 9) : dig).replace(/^0+/, '').padStart(9, '0');
+  if (vendasOk) {
+    let r = dig.length === 44 ? await db.from('vendas_nf').select('*').eq('chave', dig).limit(1) : { data: [] };
+    let v = r.data?.[0];
+    if (!v && dig) { r = await db.from('vendas_nf').select('*').eq('nota', nota).order('data_emissao', { ascending: false }).limit(1); v = r.data?.[0]; }
+    if (!v && !dig && raw) { r = await db.from('vendas_nf').select('*').or(`loja.eq.${raw},fat.eq.${String(raw).toUpperCase()}`).order('nota', { ascending: false }).limit(1); v = r.data?.[0]; }
+    if (v) return { origem: 'Base de vendas (qry001)', nota: v.nota, serie: v.serie, chave: v.chave, fat: v.fat, loja: v.loja, cliente: v.cliente, uf: v.uf, vendedor: v.vendedor,
+      transportadora: v.transportadora, data_emissao: v.data_emissao, valor_nf: num(v.valor_nf), frete_cobrado: num(v.frete_fat) + num(v.frete_loja), volume: num(v.volume) };
+  }
+  let r = dig.length === 44 ? await db.from('avacy_records').select('*').eq('chave_nfe', dig).limit(1) : { data: [] };
+  let a = r.data?.[0];
+  if (!a && dig) { r = await db.from('avacy_records').select('*').eq('nota', nota).limit(1); a = r.data?.[0]; }
+  if (!a) return null;
+  const c = detectaColVM([a]);
+  return { origem: 'Base de notas (Expedição)', nota: a.nota, serie: null, chave: a.chave_nfe || null, fat: a.fat || null, loja: a.loja || null, cliente: a.nome_cliente || a.cliente || null,
+    uf: a.uf || null, vendedor: a.vendedor || null, transportadora: a.transportadora || null, data_emissao: null, valor_nf: c ? num(a[c]) : 0, frete_cobrado: 0, volume: num(a.volume) };
+}
+
+function redFiltrados() {
+  const q = redFiltro.busca.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  return reducoes.filter(x => (!redFiltro.st || x.status === redFiltro.st)
+    && (!redFiltro.periodo || String(x.criado_em || '').slice(0, 7) === mes || String(x.concluido_em || '').slice(0, 7) === mes)
+    && (!q || (qd.length >= 3 && [x.nota, x.chave, x.loja, x.fat].some(v => String(v || '').replace(/\D/g, '').includes(qd)))
+      || [x.cliente, x.vendedor, x.obs, x.responsavel, x.transportadora].join(' ').toLowerCase().includes(q)));
+}
+
+function htmlReducoes() {
+  if (!redCarregado) { setTimeout(carregarReducoes, 0); return '<div class="card"><div class="empty">⏳ Carregando reduções…</div></div>'; }
+  if (!redOk) {
+    setTimeout(() => { const e = document.getElementById('redsql'); if (e) e.textContent = RED_SQL; });
+    return `<div class="card"><div class="alert warn">⚙️ Para usar <b>Reduções</b> é preciso rodar o SQL da v3.7 uma vez no Supabase e recarregar a página.</div>
+      <div class="sql" id="redsql"></div><div style="margin-top:10px"><button class="btn pri" onclick="navigator.clipboard.writeText(RED_SQL).then(()=>toast('✔ SQL copiado'))">📋 Copiar SQL</button></div></div>`;
+  }
+  const cnt = s => reducoes.filter(x => x.status === s), soma = (L, k) => L.reduce((s, x) => s + num(x[k]), 0);
+  const L = redFiltrados();
+  const card = s => { const S = RED_ST[s], X = cnt(s); return `<div class="kpi" style="border-left-color:${S.cor};cursor:pointer;${redFiltro.st === s ? `outline:2px solid ${S.cor}` : ''}" onclick="redFiltro.st=redFiltro.st==='${s}'?'':'${s}';render()">
+      <div class="l">${S.ico} ${S.nome}</div><div class="v" style="color:${S.cor}">${int(X.length)}</div><div class="s">${int(soma(X, 'volume'))} volume(s) nas NFs${s === 'concluido' ? ` · ${int(soma(X, 'volume_reduzido'))} reduzido(s)` : ''}</div></div>`; };
+  const concMes = reducoes.filter(x => x.status === 'concluido' && String(x.concluido_em || '').slice(0, 7) === mes);
+  return `${!redVolOk ? `<div class="alert warn">⚙️ Para gravar o <b>volume reduzido final</b>, rode este SQL uma vez no Supabase e recarregue a página: <span class="mono" style="font-size:11px">${esc(RED_SQL2.split('\n')[1])}</span> <button class="btn sm" onclick="navigator.clipboard.writeText(RED_SQL2).then(()=>toast('✔ SQL copiado'))">📋 Copiar</button></div>` : ''}
+  <div class="bipe" style="--fc:#7c2d12">
+    <div class="ico">📉</div>
+    <div><div class="t">Nova redução</div><div class="d">Bipe a <b>chave de acesso</b> ou digite o <b>nº da NF</b> — os dados vêm da base de vendas</div></div>
+    <input id="bipeIn" autocomplete="off" inputmode="numeric" placeholder="Chave de acesso ou nº da NF" onkeydown="if(event.key==='Enter')biparReducao()">
+    <button onclick="biparReducao()">Registrar</button>
+    <button class="camBtn" onclick="_scanDestino='red';iniciarScan()" title="Ler o código de barras com a câmera">📷 Câmera</button>
+  </div>
+  <div class="bmsg" id="bmsg"></div>
+  <div class="kpis">${card('inicio')}${card('andamento')}${card('concluido')}
+    <div class="kpi" style="border-left-color:var(--red)"><div class="l">Concluídas em ${MESES[+mes.slice(5) - 1]}</div><div class="v">${int(concMes.length)}</div><div class="s">${int(soma(concMes, 'volume_reduzido'))} volume(s) reduzido(s)</div></div>
+  </div>
+  <div class="card"><h3>📉 Reduções<span class="sp"></span></h3>
+    <div class="tools">
+      <input type="text" placeholder="🔍 NF, chave, pedido, cliente, vendedor…" value="${esc(redFiltro.busca)}" onchange="redFiltro.busca=this.value;render()">
+      <select onchange="redFiltro.st=this.value;render()"><option value="">Todos os status</option>${Object.entries(RED_ST).map(([k, S]) => `<option value="${k}" ${redFiltro.st === k ? 'selected' : ''}>${S.nome}</option>`).join('')}</select>
+      <select onchange="redFiltro.periodo=this.value;render()"><option value="">Todos os períodos</option><option value="mes" ${redFiltro.periodo ? 'selected' : ''}>Abertas ou concluídas em ${mesNome(mes)}</option></select>
+      ${redFiltro.busca || redFiltro.st || redFiltro.periodo ? `<button class="btn sm" onclick="redFiltro={st:'',busca:'',periodo:''};render()">✕ Limpar filtros</button>` : ''}
+      <span style="flex:1"></span><button class="btn pri" onclick="exportarReducoes()">📥 Excel</button>
+    </div>
+    ${L.length ? `<div class="tw"><table><thead><tr><th>Status</th><th>NF</th><th>Emissão</th><th>Pedido</th><th>Cliente</th><th>Vendedor</th><th class="n">Vol. NF</th><th class="n">Vol. reduzido final</th><th>Responsável</th><th>Aberta em</th><th>Últ. movimentação</th><th class="acoes">Ações</th></tr></thead>
+    <tbody>${L.map(x => { const p = RED_PROX[x.status]; return `<tr>
+      <td>${redTag(x.status)}</td><td class="mono" title="${esc(x.chave || '')}">${esc(x.nota)}</td><td>${dBR(x.data_emissao)}</td><td>${esc(x.loja || x.fat || '')}</td>
+      <td><span class="clip" title="${esc(x.cliente || '')}">${esc(x.cliente || '')}</span></td><td><span class="clip" style="max-width:120px">${esc(x.vendedor || '')}</span></td>
+      <td class="n">${x.volume != null ? int(x.volume) : '—'}</td><td class="n"><b>${x.volume_reduzido != null ? int(x.volume_reduzido) : '—'}</b></td>
+      <td>${esc(x.responsavel || '')}</td><td style="font-size:11px">${dtHr(x.criado_em)}<br><span style="color:var(--muted)">${esc(x.criado_por || '')}</span></td><td style="font-size:11px">${dtHr(x.atualizado_em)}</td>
+      <td class="acoes"><button class="btn sm" title="Ver / editar" onclick="abrirReducao('${x.id}')">👁</button>
+        ${RED_ANT[x.status] ? `<button class="btn sm" title="Desfazer — voltar para ${RED_ST[RED_ANT[x.status]].nome}" onclick="desfazerReducao('${x.id}')">↩</button>` : ''}
+        ${p ? `<button class="btn sm ${p === 'concluido' ? 'grn' : 'pri'}" onclick="avancarReducao('${x.id}')">${p === 'andamento' ? '▶ Andamento' : '✔ Concluir'}</button>` : ''}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="6">${int(L.length)} redução(ões)</td><td class="n">${int(soma(L, 'volume'))}</td><td class="n">${int(soma(L, 'volume_reduzido'))}</td><td colspan="4"></td></tr></tfoot></table></div>`
+      : `<div class="empty">${reducoes.length ? 'Nenhuma redução para o filtro.' : 'Nenhuma redução registrada. Bipe uma NF acima para começar.'}</div>`}
+    <div class="frnote">ℹ️ Fluxo: <b>Pendente</b> (registro da NF) → <b>Em andamento</b> → <b>Concluído</b> (informa o volume reduzido final). Use <b>↩</b> para desfazer e voltar uma etapa. Cada passagem fica no histórico com usuário, data/hora e observação. Dados da NF: base de vendas importada (qry001) e, se a NF não estiver lá, base de notas do Dashboard de Expedição.</div>
+  </div>`;
+}
+
+async function biparReducao() {
+  const inp = document.getElementById('bipeIn'); const raw = (inp.value || '').trim(); inp.value = '';
+  if (!raw) return;
+  bmsg('🔍 Buscando nota…');
+  let nf = null;
+  try { nf = await buscarNFVenda(raw); } catch (e) { bmsg('❌ Erro de conexão: ' + (e.message || e), 'err'); return; }
+  if (!nf) { bmsg(`❌ "${raw}" não encontrado na base de vendas nem na base de notas. Confira se o qry001 já foi importado (Ações › Importar dados).`, 'err'); inp.focus(); return; }
+  bmsg('');
+  const abertas = reducoes.filter(x => x.nota === nf.nota && x.status !== 'concluido');
+  formReducao(nf, null, abertas);
+}
+function nfBoxRed(n) {
+  return `<div class="nfbox">
+    <div><span>Nota fiscal</span>${esc(n.nota)}</div><div><span>Emissão</span>${dBR(n.data_emissao) || '—'}</div><div><span>Pedido</span>${esc(n.loja || n.fat || '—')}</div><div><span>UF</span>${esc(n.uf || '—')}</div>
+    <div class="w2"><span>Cliente</span>${esc(n.cliente || '')}</div><div><span>Vendedor</span>${esc(n.vendedor || '')}</div><div><span>Volumes</span>${n.volume ? int(n.volume) : '—'}</div>
+    <div class="w4"><span>Transportadora</span>${esc(n.transportadora || '')}</div>
+    ${n.chave ? `<div class="w4"><span>Chave de acesso</span><span class="mono" style="font-size:12px">${esc(n.chave)}</span></div>` : ''}
+    ${n.origem ? `<div class="w4"><span>Origem dos dados</span>${esc(n.origem)}</div>` : ''}</div>`;
+}
+function formReducao(nf, x, abertas = []) {
+  _redNF = nf; _redEdit = x;
+  const m = v => v != null && num(v) ? String(v).replace('.', ',') : '';
+  const hist = (x?.historico || []).slice().reverse();
+  formModal(x ? `📉 Redução — NF ${x.nota}` : `📉 Nova redução — NF ${nf.nota}`, `
+    ${abertas.length ? `<div class="alert warn">⚠ Esta NF já tem ${abertas.length} redução(ões) em aberto (${abertas.map(a => RED_ST[a.status].nome + ' desde ' + dtHr(a.criado_em)).join('; ')}). Confirme apenas se for uma nova redução.</div>` : ''}
+    ${x ? `<div style="margin-bottom:10px">${redTag(x.status)}${x.concluido_em ? ` <span style="font-size:12px;color:var(--muted)">concluída em ${dtHr(x.concluido_em)}</span>` : ''}</div>` : ''}
+    ${nfBoxRed(nf)}
+    <div class="fg">
+      ${x?.status === 'concluido' && redVolOk ? `<div class="f"><label>Volume reduzido final <span class="req">*</span></label><input id="rdVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}"></div>` : ''}
+      <div class="f w2"><label>Responsável</label><input id="rdResp" value="${esc(x?.responsavel || usuario.username)}"></div>
+      <div class="f w4"><label>Observação</label><textarea id="rdObs" placeholder="Detalhes da redução">${esc(x?.obs || '')}</textarea></div>
+    </div>
+    ${hist.length ? `<div class="f" style="margin-top:14px"><label>🕓 Histórico</label><div class="tw" style="max-height:200px"><table><thead><tr><th>Status</th><th>Por</th><th>Em</th><th>Observação</th></tr></thead><tbody>
+      ${hist.map(h => `<tr><td>${redTag(h.status)}</td><td>${esc(h.por || '')}</td><td>${dtHr(h.em)}</td><td>${esc(h.obs || '')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`,
+    salvarReducao,
+    x ? `${RED_PROX[x.status] ? `<button class="btn ${RED_PROX[x.status] === 'concluido' ? 'grn' : 'pri'}" onclick="fecha('ovForm');avancarReducao('${x.id}')">${RED_PROX[x.status] === 'andamento' ? '▶ Passar para Em andamento' : '✔ Concluir'}</button>` : ''}
+       ${RED_ANT[x.status] ? `<button class="btn" onclick="fecha('ovForm');desfazerReducao('${x.id}')">↩ Desfazer (voltar p/ ${RED_ST[RED_ANT[x.status]].nome})</button>` : ''}
+       <button class="btn" style="color:#c0392b" onclick="excluirReducao('${x.id}')">🗑 Excluir</button>` : '');
+}
+function abrirReducao(id) {
+  const x = reducoes.find(r => r.id === id); if (!x) return;
+  formReducao({ origem: '', ...x }, x);
+}
+async function salvarReducao() {
+  const g = id => document.getElementById(id).value.trim();
+  const n = _redNF, agora = new Date().toISOString();
+  const row = { responsavel: up(g('rdResp')) || null, obs: up(g('rdObs')) || null, atualizado_em: agora };
+  const vEl = document.getElementById('rdVol');
+  if (vEl) { if (vEl.value === '') { toast('⚠ Informe o volume reduzido final.'); vEl.focus(); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
+  let r;
+  if (_redEdit) r = await db.from('reducoes').update(row).eq('id', _redEdit.id);
+  else r = await db.from('reducoes').insert({ ...row, nota: n.nota, serie: n.serie || null, chave: n.chave || null, fat: n.fat || null, loja: n.loja || null, cliente: n.cliente || null,
+    uf: n.uf || null, vendedor: n.vendedor || null, transportadora: n.transportadora || null, data_emissao: n.data_emissao || null, valor_nf: n.valor_nf || 0,
+    frete_cobrado: n.frete_cobrado || 0, volume: n.volume || null, status: 'inicio', historico: [{ status: 'inicio', por: usuario.username, em: agora, obs: 'REGISTRADA' + (row.obs ? ' — ' + row.obs : '') }], criado_por: usuario.username });
+  if (r.error) { toast('❌ ' + r.error.message, 4500); return false; }
+  toast(_redEdit ? '✔ Redução atualizada' : `✔ Redução da NF ${n.nota} registrada — Pendente`);
+  await carregarReducoes(); setTimeout(() => document.getElementById('bipeIn')?.focus(), 50);
+  return true;
+}
+async function moverReducao(id, novo, titulo) {
+  const x = reducoes.find(r => r.id === id); if (!x) return;
+  formModal(`${titulo} — NF ${x.nota}`, `${nfBoxRed(x)}
+    <div style="margin-bottom:10px">${redTag(x.status)} → ${redTag(novo)}</div>
+    <div class="f"><label>Observação ${novo === 'concluido' ? '(como foi concluída)' : '(opcional)'}</label><textarea id="rdMovObs"></textarea></div>
+    ${novo === 'concluido' ? `<div class="f" style="margin-top:10px;max-width:240px"><label>Volume reduzido final <span class="req">*</span></label><input id="rdMovVol" type="number" min="0" inputmode="numeric" value="${x.volume_reduzido ?? ''}" placeholder="${x.volume ? 'NF tem ' + int(x.volume) + ' vol.' : ''}"></div>` : ''}`,
+    async () => {
+      const agora = new Date().toISOString(), obs = up(document.getElementById('rdMovObs').value.trim());
+      const row = { status: novo, atualizado_em: agora, historico: [...(x.historico || []), { status: novo, por: usuario.username, em: agora, obs }], concluido_em: novo === 'concluido' ? agora : null };
+      const vEl = document.getElementById('rdMovVol');
+      if (vEl) { if (vEl.value === '') { toast('⚠ Informe o volume reduzido final.'); vEl.focus(); return false; } if (!redVolOk) { toast('⚙️ Rode o SQL da v3.8 para gravar o volume reduzido.', 4500); return false; } row.volume_reduzido = parseInt(vEl.value) || 0; }
+      const r = await db.from('reducoes').update(row).eq('id', id);
+      if (r.error) { toast('❌ ' + r.error.message, 4500); return false; }
+      toast(`✔ NF ${x.nota} → ${RED_ST[novo].nome}`); await carregarReducoes(); return true;
+    });
+}
+function avancarReducao(id) { const x = reducoes.find(r => r.id === id); const p = x && RED_PROX[x.status]; if (p) moverReducao(id, p, p === 'andamento' ? '▶ Em andamento' : '✔ Concluir redução'); }
+// v3.8: desfazer — volta uma etapa (Concluído → Em andamento → Pendente), registrando no histórico
+async function desfazerReducao(id) {
+  const x = reducoes.find(r => r.id === id), ant = x && RED_ANT[x.status]; if (!ant) return;
+  if (!confirm(`Desfazer o status da NF ${x.nota}?\n${RED_ST[x.status].nome} → ${RED_ST[ant].nome}`)) return;
+  const agora = new Date().toISOString();
+  const row = { status: ant, atualizado_em: agora, concluido_em: null, historico: [...(x.historico || []), { status: ant, por: usuario.username, em: agora, obs: 'DESFEITO (era ' + RED_ST[x.status].nome.toUpperCase() + ')' }] };
+  const r = await db.from('reducoes').update(row).eq('id', id);
+  if (r.error) { toast('❌ ' + r.error.message, 4500); return; }
+  toast(`↩ NF ${x.nota} voltou para ${RED_ST[ant].nome}`); carregarReducoes();
+}
+async function excluirReducao(id) {
+  const x = reducoes.find(r => r.id === id); if (!x) return;
+  if (!confirm(`Excluir a redução da NF ${x.nota}? O histórico também será apagado.`)) return;
+  const { error } = await db.from('reducoes').delete().eq('id', id);
+  if (error) { toast('❌ ' + error.message); return; }
+  fecha('ovForm'); toast('🗑 Redução excluída'); carregarReducoes();
+}
+function exportarReducoes() {
+  const L = redFiltrados(); if (!L.length) { toast('Nenhuma redução para exportar.'); return; }
+  const d = [['STATUS', 'NF', 'SÉRIE', 'CHAVE', 'EMISSÃO', 'PEDIDO', 'CLIENTE', 'UF', 'VENDEDOR', 'TRANSPORTADORA', 'VOL. NF', 'VOL. REDUZIDO FINAL', 'RESPONSÁVEL', 'OBS', 'ABERTA EM', 'ABERTA POR', 'EM ANDAMENTO EM', 'CONCLUÍDA EM']];
+  const quando = (x, s) => { const h = (x.historico || []).filter(h => h.status === s).pop(); return h ? dtHr(h.em) : ''; };
+  L.forEach(x => d.push([RED_ST[x.status]?.nome || x.status, x.nota, x.serie || '', x.chave || '', dBR(x.data_emissao), x.loja || x.fat || '', x.cliente || '', x.uf || '', x.vendedor || '', x.transportadora || '',
+    x.volume != null ? num(x.volume) : '', x.volume_reduzido != null ? num(x.volume_reduzido) : '', x.responsavel || '', x.obs || '', dtHr(x.criado_em), x.criado_por || '', quando(x, 'andamento'), x.concluido_em ? dtHr(x.concluido_em) : '']));
+  const ws = XLSX.utils.aoa_to_sheet(d);
+  ws['!cols'] = [13, 11, 6, 46, 11, 12, 36, 5, 20, 28, 9, 12, 16, 36, 16, 14, 16, 16].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Reduções');
+  XLSX.writeFile(wb, `Reducoes_${hojeISO()}.xlsx`);
+}
+
 function exportarExcel(fr) {
   const E = filtraEntregas(fr ? entregas.filter(x => x.frente === fr) : entregas);
   const C = fr ? custos.filter(x => x.frente === fr) : custos;
@@ -2539,10 +2764,10 @@ document.getElementById('hVer').textContent = APP_VERSION;
 document.getElementById('sbVer').textContent = APP_VERSION;
 function toggleSb(on) { document.body.classList.toggle('sbOpen', on); }
 function colapsaSb() { const m = document.body.classList.toggle('sbMini'); try { localStorage.setItem('ent_sbmini', m ? '1' : '0'); } catch {} }
-function abrirConfig() { document.body.classList.remove('sbOpen'); document.getElementById('sqlTxt').textContent = !fotosOk ? FOTOS_SQL : !veicOk ? V2_SQL : !ratOk ? RAT_SQL : !docsOk ? DOCS_SQL : (!vmOk || !vendasOk) ? FRETE_SQL : SETUP_SQL; abre('ovSetup'); }
+function abrirConfig() { document.body.classList.remove('sbOpen'); document.getElementById('sqlTxt').textContent = !fotosOk ? FOTOS_SQL : !veicOk ? V2_SQL : !ratOk ? RAT_SQL : !docsOk ? DOCS_SQL : (!vmOk || !vendasOk) ? FRETE_SQL : (redCarregado && !redOk) ? RED_SQL : (redCarregado && !redVolOk) ? RED_SQL2 : SETUP_SQL; abre('ovSetup'); }
 function abrirSobre() {
   document.body.classList.remove('sbOpen');
-  alert(`Controle de Entregas AVACY — ${APP_VERSION}\n\nFrentes: Transporte Avacy, Carrinho e Agregados.\nFretes: percentual do frete x valor da mercadoria; base de vendas qry001 em Ações › Importar dados.\nBase de notas e usuários compartilhada com o Dashboard de Expedição.`);
+  alert(`Controle de Entregas AVACY — ${APP_VERSION}\n\nFrentes: Transporte Avacy, Carrinho e Agregados.\nFretes: percentual do frete x valor da mercadoria; base de vendas qry001 em Ações › Importar dados.\nReduções: NF da base de vendas com fluxo Pendente → Em andamento → Concluído e volume reduzido final.\nBase de notas e usuários compartilhada com o Dashboard de Expedição.`);
 }
 (function () {
   try { const s = JSON.parse(sessionStorage.getItem('ent_sess') || 'null'); if (s) { usuario = s; iniciar(); return; } } catch {}
